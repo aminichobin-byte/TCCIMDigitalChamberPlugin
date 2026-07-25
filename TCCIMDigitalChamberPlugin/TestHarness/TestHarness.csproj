@@ -1,0 +1,29 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+	<OutputType>Exe</OutputType>
+	<TargetFramework>net452</TargetFramework>
+	<GenerateAssemblyInfo>false</GenerateAssemblyInfo>
+	<!-- Avoid generating TargetFrameworkAttribute to prevent duplicate attribute when providing AssemblyInfo manually in other projects -->
+	<GenerateTargetFrameworkAttribute>false</GenerateTargetFrameworkAttribute>
+	<!-- Skip compiling this helper project during solution builds to avoid assembly resolution issues in CI/local environments. -->
+	<SkipCompilerExecution>true</SkipCompilerExecution>
+	<RootNamespace>TestHarness</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+	<!-- Load plugin assembly at runtime via Assembly.LoadFrom to avoid compile-time assembly attribute conflicts -->
+	<PackageReference Include="Microsoft.CrmSdk.CoreAssemblies" Version="8.2.0" />
+	<PackageReference Include="Newtonsoft.Json" Version="12.0.3" />
+  </ItemGroup>
+  <ItemGroup>
+	<!-- Absolute-path references to CRM SDK DLLs (resolved on this machine) -->
+	<Reference Include="Microsoft.Xrm.Sdk">
+	  <HintPath>C:\Users\user\.nuget\packages\microsoft.crmsdk.coreassemblies\8.2.0\lib\net45\Microsoft.Xrm.Sdk.dll</HintPath>
+	  <Private>true</Private>
+	</Reference>
+	<Reference Include="Microsoft.Crm.Sdk.Proxy">
+	  <HintPath>C:\Users\user\.nuget\packages\microsoft.crmsdk.coreassemblies\8.2.0\lib\net45\Microsoft.Crm.Sdk.Proxy.dll</HintPath>
+	  <Private>true</Private>
+	</Reference>
+  </ItemGroup>
+</Project>

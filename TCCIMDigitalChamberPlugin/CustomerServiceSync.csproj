@@ -1,0 +1,91 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+	<!-- Target .NET Framework 4.5.2 for CRM 2015 on-prem -->
+	<TargetFramework>net452</TargetFramework>
+	<AssemblyName>CustomerServiceSync</AssemblyName>
+	<RootNamespace>CustomerServiceSync</RootNamespace>
+	<!-- We'll provide AssemblyInfo.cs manually to control attributes -->
+	<GenerateAssemblyInfo>false</GenerateAssemblyInfo>
+	  <!-- Avoid generating TargetFrameworkAttribute to prevent duplicate attribute when providing AssemblyInfo manually -->
+	<GenerateTargetFrameworkAttribute>false</GenerateTargetFrameworkAttribute>
+	  <!-- Strong-name signing: supply key.snk in the project folder before building -->
+	<SignAssembly>true</SignAssembly>
+	<AssemblyOriginatorKeyFile>key.snk</AssemblyOriginatorKeyFile>
+	<DelaySign>false</DelaySign>
+  </PropertyGroup>
+
+  <ItemGroup>
+	<!-- Use versions compatible with .NET Framework 4.5.2 -->
+	<PackageReference Include="Microsoft.CrmSdk.CoreAssemblies" Version="8.2.0" />
+	<PackageReference Include="Newtonsoft.Json" Version="12.0.3" />
+	  <!-- ILMerge package to produce a single merged assembly during build -->
+	<PackageReference Include="ilmerge" Version="3.0.29" PrivateAssets="All" />
+  </ItemGroup>
+
+  <ItemGroup>
+	<Compile Include="TCCIMDigitalChamberPlugin\EmbeddedDependencyLoader.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
+  </ItemGroup>
+
+  <ItemGroup>
+	<!-- Explicit framework reference needed for System.Net.Http types on net452 when using SDK-style project -->
+	<Reference Include="System.Net.Http" />
+  </ItemGroup>
+
+  <ItemGroup>
+	<!-- Absolute-path references to CRM SDK DLLs (resolved on this machine) -->
+	<Reference Include="Microsoft.Xrm.Sdk">
+	  <HintPath>C:\Users\user\.nuget\packages\microsoft.crmsdk.coreassemblies\8.2.0\lib\net45\Microsoft.Xrm.Sdk.dll</HintPath>
+		<!-- Must NOT be copied locally or merged into the plugin assembly. CRM provides these assemblies at runtime. -->
+	  <Private>false</Private>
+	</Reference>
+	<Reference Include="Microsoft.Crm.Sdk.Proxy">
+	  <HintPath>C:\Users\user\.nuget\packages\microsoft.crmsdk.coreassemblies\8.2.0\lib\net45\Microsoft.Crm.Sdk.Proxy.dll</HintPath>
+		<!-- Must NOT be copied locally or merged into the plugin assembly. CRM provides these assemblies at runtime. -->
+	  <Private>false</Private>
+	</Reference>
+  </ItemGroup>
+
+  <PropertyGroup Condition="'$(Configuration)'=='Release'">
+	<OutputPath>bin\Release\</OutputPath>
+  </PropertyGroup>
+
+  <ItemGroup>
+	<!-- Include key.snk in the project so it can be added to source control when you create it -->
+	<None Include="key.snk" />
+  </ItemGroup>
+
+  <!-- After building, produce a merged, signed DLL containing plugin + Newtonsoft.Json using ILRepack -->
+	<Target Name="ILRepack_Merge" AfterTargets="Build">
+	<PropertyGroup>
+	  <MergedOutputDir>$(MSBuildProjectDirectory)\artifacts\release</MergedOutputDir>
+		<!-- produce a clear merged filename so it's obvious this file was post-processed -->
+	  <MergedOutput>$(MergedOutputDir)\CustomerServiceSync.Merged.dll</MergedOutput>
+	  <PluginDll>$(OutputPath)CustomerServiceSync.dll</PluginDll>
+	  <NewtonsoftPath>$(UserProfile)\.nuget\packages\newtonsoft.json\12.0.3\lib\net45\Newtonsoft.Json.dll</NewtonsoftPath>
+	  <ILRepackExe>$(UserProfile)\.nuget\packages\ilrepack\2.0.18\tools\ilrepack.exe</ILRepackExe>
+	</PropertyGroup>
+
+	<MakeDir Directories="$(MergedOutputDir)" />
+
+	<!-- Only run if ilrepack exists and plugin output exists -->
+	<Message Text="ILRepack: checking for $(ILRepackExe)" Importance="High" />
+	<!--
+	  Merge only the plugin assembly + Newtonsoft.Json into a single signed DLL using ILRepack.
+	  Important: do NOT merge or internalize Microsoft.Xrm.Sdk or Microsoft.Crm.Sdk.Proxy.
+	  Use targetplatform v4 to match .NET Framework and supply the machine path explicitly.
+	-->
+	<!-- Run ILRepack to merge plugin + Newtonsoft. We omit /keyfile here and re-sign after merge to avoid ILRepack key path issues. -->
+	<Exec Condition="Exists('$(ILRepackExe)') and Exists('$(PluginDll)') and Exists('$(NewtonsoftPath)')"
+		  Command='&quot;$(ILRepackExe)&quot; /out:&quot;$(MergedOutput)&quot; /ndebug /internalize /targetplatform:v4,&quot;C:\Windows\Microsoft.NET\Framework\v4.0.30319&quot; &quot;$(PluginDll)&quot; &quot;$(NewtonsoftPath)&quot;' ContinueOnError="false" />
+
+	<!-- Attempt to re-sign the merged assembly using sn.exe if available. Do not fail the build if sn.exe is not on PATH. -->
+	<Exec Condition="Exists('$(MergedOutput)') and Exists('$(MSBuildProjectDirectory)\key.snk')"
+		  Command='sn.exe -R &quot;$(MergedOutput)&quot; &quot;$(MSBuildProjectDirectory)\key.snk&quot;' ContinueOnError="true" />
+
+	<Message Condition="Exists('$(MergedOutput)')" Text="ILRepack: merged assembly created at $(MergedOutput)" Importance="High" />
+	<Message Condition="!Exists('$(ILRepackExe)')" Text="ILRepack not found at $(ILRepackExe). Merge skipped." Importance="High" />
+  </Target>
+</Project>

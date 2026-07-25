@@ -1,0 +1,19 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <!-- Aggregator project targets same framework as plugin to simplify restore/build across solution -->
+    <TargetFramework>net452</TargetFramework>
+    <!-- Do not implicitly compile .cs files in this aggregator project; build the referenced subprojects instead -->
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="TCCIMDigitalChamberPlugin\EmbeddedDependencyLoader.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="CustomerServiceSync.csproj" />
+    <ProjectReference Include="TestHarness\TestHarness.csproj" />
+  </ItemGroup>
+
+</Project>
